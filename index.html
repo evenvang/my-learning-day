@@ -2477,8 +2477,9 @@
       passphrase: "",
       lastSyncedAt: "",
     };
-    const CALENDAR_END_DATE = "2027-03-15";
-    function isBlankStudyPeriod(date) { return date >= "2026-12-28" && date <= "2027-03-15"; }
+    const CALENDAR_END_DATE = "2027-04-30";
+    MACRO_TIMELINE.months = MACRO_TIMELINE.months.filter(month => month.key <= CALENDAR_END_DATE.slice(0, 7));
+    function isBlankStudyPeriod(date) { return date >= "2026-12-28"; }
     const LEARNED_ROWS = ["资料分析", "逻辑判断", "图形推理", "类比推理", "定义判断", "言语理解", "数量关系", "政治理论", "常识判断", "申论"];
     const LEARNED_COLUMNS = [
       { id: "earlyClass", label: "前期听课" },
@@ -4373,26 +4374,12 @@
     }
 
     function computeVisibleDates(deferred, weekRest, crossWeekRest) {
-      let required = 0;
-      for (let day = PLAN[0]["日期"]; day <= CALENDAR_END_DATE; day = addDays(day, 1)) {
-        if (!isSunday(day)) required++;
-      }
-      const custom = state?.custom || bootCustom || {};
-      const counts = {};
-      Object.values(custom).forEach((entry) => Object.keys(entry.taskDeferrals || {}).forEach((label) => {
-        counts[label] = (counts[label] || 0) + 1;
-      }));
-      required += Math.max(0, ...Object.values(counts));
+      // 末尾为空白保留区，不再因历史顺延自动扩展出五月日历。
       const dates = [];
-      let assigned = 0;
-      let day = PLAN[0]["日期"];
-      for (let guard = 0; guard < 10000; guard++) {
+      for (let day = PLAN[0]["日期"]; day <= CALENDAR_END_DATE; day = addDays(day, 1)) {
         dates.push(day);
-        if (isStudyScheduleDate(day, deferred, weekRest, crossWeekRest)) assigned++;
-        if (assigned >= required && day >= CALENDAR_END_DATE) return dates;
-        day = addDays(day, 1);
       }
-      throw new Error("排期过长，无法完整展示，请检查休息日和顺延设置。");
+      return dates;
     }
 
     // 在改变日历之前记录每条数据所属的原任务；排期变化后按任务身份搬回。
