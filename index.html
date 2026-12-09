@@ -2514,7 +2514,7 @@
         "晚上1.5小时申论": "申论模考或复盘：完成一套申论/整理作答问题和素材缺口",
       },
     };
-    const modules = ["全部", "资料分析", "判断推理", "言语理解", "数量关系", "查漏补缺", "事业编套题", "套题阶段", "后续安排", "模考", "单休", "顺延", "考试"];
+    const modules = ["全部", "资料分析", "判断推理", "言语理解", "数量关系", "查漏补缺", "事业编套题", "套题阶段", "毕业论文", "后续安排", "模考", "单休", "顺延", "考试"];
     const weekdayLabels = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
     const AFTERNOON_CHECKLIST_START_DATE = "2026-08-17";
     const AFTERNOON_MODE_START_DATE = "2026-08-28";
@@ -2524,6 +2524,19 @@
     const QUANTITY_PHASE_BASE_END_DATE = "2026-10-01";
     const CHECK_PHASE_START_DATE = "2026-10-01";
     const SUITE_PHASE_START_DATE = "2026-10-19";
+    const THESIS_DAILY_TASKS = {
+      "论文阶段·上午3小时": "毕业论文正文写作：累计专注3小时，中间自行安排休息。",
+      "论文阶段·14:30—15:30": "粉笔每日演练：60分钟。",
+      "论文阶段·15:30—16:00": "粉笔每日演练订正：30分钟。",
+      "论文阶段·16:00—16:30": "刘义恒图推700题：每天一套，30分钟，做题并订正。",
+      "论文阶段·16:30—17:30": "内蒙古选调申论练习：约50分钟练习，另留10分钟机动休息。",
+      "论文阶段·20:00—21:00": "毕业论文：续写、修改或补引注，1小时。",
+      "论文阶段·21:00—22:00": "面试准备与开口练习：限时作答、录音回听、改进后重答，1小时。",
+    };
+    function isThesisPeriod(date) {
+      return date >= "2026-12-10" && date <= "2026-12-25" &&
+        !["周六", "周日"].includes(getWeekday(date));
+    }
     const NOVEMBER_PAPERS_START = "2026-10-30";
     const NOVEMBER_PAPERS = {
       "2026-10-30": "真题2023", "2026-10-31": "真题2024（副省）",
@@ -3275,11 +3288,13 @@
     }
 
     function hasPoliticsMorningTask(item) {
+      if (item?.["主线模块"] === "毕业论文") return false;
       return !!item && (getTaskSourceDate(item["日期"], "政治理论磨耳朵") || item["日期"]) >= "2026-10-06" && !["考试", "顺延"].includes(item["主线模块"]);
     }
 
     function getVisibleTaskLabels(item) {
       if (item?.["主线模块"] === "考试") return [];
+      if (item?.["主线模块"] === "毕业论文") return Object.keys(THESIS_DAILY_TASKS);
       return [
         ...(hasPoliticsMorningTask(item) ? ["政治理论磨耳朵"] : []),
         "早上1小时",
@@ -3295,6 +3310,7 @@
     }
 
     function getUnifiedShenlunSubtasks(date, item = getEffectiveItem(date)) {
+      if (isThesisPeriod(date)) return [];
       if (!item || date < "2026-10-01" || ["单休", "顺延", "考试"].includes(item["主线模块"]) || isTaskDeferralAnchor(date, "申论跟练打卡")) return [];
       const tasks = [];
       (getShenlunSchedule().get(date) || []).forEach(entry => entry.topics.forEach(topic => tasks.push({
@@ -3333,6 +3349,7 @@
 
     function getCompletionTaskLabels(date) {
       const item = getEffectiveItem(date);
+      if (item?.["主线模块"] === "毕业论文") return Object.keys(THESIS_DAILY_TASKS);
       if (!item) return coreTaskLabels;
       if (item["主线模块"] === "考试") return [];
       const politicsLabels = hasPoliticsMorningTask(item) ? ["政治理论磨耳朵"] : [];
@@ -3431,6 +3448,7 @@
     }
 
     function getTaskSourceDate(date, label = "") {
+      if (label.startsWith("论文阶段·")) return date;
       const column = label.startsWith("申论写题:") || label.startsWith("申论自定义:")
         ? "申论跟练打卡" : (isAfternoonSubtaskLabel(label) ? "下午2.5小时行测" : label);
       if (!usePreviousSuiteRules && date >= NOVEMBER_PAPERS_START &&
@@ -3591,6 +3609,9 @@
 
     function getScheduledTaskInfo(date, label, deferred = state.deferred) {
       const item = getEffectiveItem(date, deferred);
+      if (item?.["主线模块"] === "毕业论文" && Object.prototype.hasOwnProperty.call(THESIS_DAILY_TASKS, label)) {
+        return { text: THESIS_DAILY_TASKS[label], fromDate: "", originalText: THESIS_DAILY_TASKS[label] };
+      }
       if (label.startsWith("申论写题:")) {
         const text = label.slice("申论写题:".length);
         return { text, fromDate: "", originalText: text };
@@ -3821,6 +3842,7 @@
 
     function getActiveExtraTasks(date) {
       return getCustomEntry(date).extras.filter(task => !task.planPaused &&
+        (!isThesisPeriod(date) || !isSpeedStudyTask(task)) &&
         (!(task.id || "").startsWith("timed-v2-") ||
           (!isExamDay(date) && !isCalendarRestDate(date) && !isDateDeferred(date))));
     }
@@ -4107,6 +4129,7 @@
     }
 
     function getCurrentModuleName(date) {
+      if (getEffectiveItem(date)?.["主线模块"] === "毕业论文") return "毕业论文";
       if (date >= CHECK_PHASE_START_DATE) {
         const module = getEffectiveItem(date)?.["主线模块"];
         if (module && !["单休", "顺延", "考试", "模考"].includes(module)) return module;
@@ -4451,6 +4474,11 @@
     function buildEffectiveItem(date, deferred, weekRest, crossWeekRest) {
       if (!isVisibleDate(date, deferred, weekRest, crossWeekRest)) return null;
       if (isExamDay(date)) return makeExamItem(date);
+      if (isThesisPeriod(date) && !deferred[date] &&
+          !isWeeklyRestDate(date, weekRest) && !isCrossWeekRestDate(date, crossWeekRest)) {
+        return { "日期": date, "星期": getWeekday(date), "主线模块": "毕业论文", "阶段": "毕业论文",
+          "来源日期": date, "复盘/当日重点": "论文每天4小时；下午申论含10分钟机动休息。月底前完成初稿。", ...THESIS_DAILY_TASKS };
+      }
       if (isCalendarRestDate(date, weekRest, crossWeekRest)) return makeRestItem(date);
       if (deferred[date]) return {
         "日期": date, "星期": getWeekday(date), "主线模块": "顺延",
@@ -4769,6 +4797,7 @@
     }
 
     function displayTaskLabel(label, item = null, text = "") {
+      if (label.startsWith("论文阶段·")) return label.slice("论文阶段·".length);
       if (item?.["主线模块"] === "套题阶段") {
         const choice = getSuiteChoice(item["日期"]);
         if (label === "上午1.5小时行测") return choice === "xingce" ? "上午行测套卷 · 120分钟" : choice === "shenlun" ? "上午每日演练 · 60分钟" : "上午专项整理";
@@ -4783,6 +4812,7 @@
     }
 
     function shouldUseAfternoonChecklist(item, text) {
+      if (item?.["主线模块"] === "毕业论文") return false;
       if (!item) return false;
       if (item["主线模块"] === "单休" || item["主线模块"] === "顺延" || item["主线模块"] === "模考" || item["主线模块"] === "事业编套题" || item["主线模块"] === "套题阶段") return false;
       if ((item["来源日期"] || item["日期"]) < AFTERNOON_CHECKLIST_START_DATE) return false;
@@ -4790,6 +4820,7 @@
     }
 
     function shouldUseEveningGroup(item) {
+      if (item?.["主线模块"] === "毕业论文") return false;
       if (!item) return false;
       if (item["主线模块"] === "套题阶段" && getSuiteChoice(item["日期"]) === "shenlun") return false;
       if (item["日期"] >= "2026-10-01") return !["单休", "顺延", "考试"].includes(item["主线模块"]);
