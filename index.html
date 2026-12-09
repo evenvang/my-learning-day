@@ -1259,6 +1259,7 @@
 
     .day .suite-tag-xingce { color: var(--blue); font-weight: 720; }
     .day .suite-tag-shenlun { color: var(--rose); font-weight: 720; }
+    .day .thesis-label { color: #2f6f5e; font-weight: 800; }
 
     .day.done {
       border-color: rgba(47, 111, 94, 0.5);
@@ -2535,7 +2536,7 @@
     };
     function isThesisPeriod(date) {
       return date >= "2026-12-10" && date <= "2026-12-25" &&
-        !["周六", "周日"].includes(getWeekday(date));
+        getWeekday(date) !== "周日";
     }
     const NOVEMBER_PAPERS_START = "2026-10-30";
     const NOVEMBER_PAPERS = {
@@ -5057,8 +5058,10 @@
         cells.push(
           '<button class="' + classes + '" data-date="' + date + '" style="' + (hidden ? "opacity:.24" : "") + '">' +
             '<span class="day-number"><span>' + day + '</span><span class="status-dot dot-' + escapeHtml(dotModule) + '"></span></span>' +
-            '<span class="day-subject">' + escapeHtml(module) + '</span>' +
-            '<span class="day-subject' + (suiteChoice ? " suite-tag-" + suiteChoice : "") + '">' + escapeHtml(item["阶段"]) + '</span>' +
+            (module === "毕业论文"
+              ? '<span class="day-subject thesis-label">毕业论文</span>'
+              : '<span class="day-subject">' + escapeHtml(module) + '</span>' +
+                '<span class="day-subject' + (suiteChoice ? " suite-tag-" + suiteChoice : "") + '">' + escapeHtml(item["阶段"]) + '</span>') +
           '</button>'
         );
       }
