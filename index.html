@@ -2477,7 +2477,8 @@
       passphrase: "",
       lastSyncedAt: "",
     };
-    const CALENDAR_END_DATE = "2026-12-31";
+    const CALENDAR_END_DATE = "2027-03-15";
+    function isBlankStudyPeriod(date) { return date >= "2026-12-28" && date <= "2027-03-15"; }
     const LEARNED_ROWS = ["资料分析", "逻辑判断", "图形推理", "类比推理", "定义判断", "言语理解", "数量关系", "政治理论", "常识判断", "申论"];
     const LEARNED_COLUMNS = [
       { id: "earlyClass", label: "前期听课" },
@@ -3294,6 +3295,7 @@
     }
 
     function getVisibleTaskLabels(item) {
+      if (item && isBlankStudyPeriod(item["日期"])) return [];
       if (item?.["主线模块"] === "考试") return [];
       if (item?.["主线模块"] === "毕业论文") return Object.keys(THESIS_DAILY_TASKS);
       return [
@@ -3311,6 +3313,7 @@
     }
 
     function getUnifiedShenlunSubtasks(date, item = getEffectiveItem(date)) {
+      if (isBlankStudyPeriod(date)) return [];
       if (isThesisPeriod(date)) return [];
       if (!item || date < "2026-10-01" || ["单休", "顺延", "考试"].includes(item["主线模块"]) || isTaskDeferralAnchor(date, "申论跟练打卡")) return [];
       const tasks = [];
@@ -3349,6 +3352,7 @@
     }
 
     function getCompletionTaskLabels(date) {
+      if (isBlankStudyPeriod(date)) return [];
       const item = getEffectiveItem(date);
       if (item?.["主线模块"] === "毕业论文") return Object.keys(THESIS_DAILY_TASKS);
       if (!item) return coreTaskLabels;
@@ -3843,6 +3847,7 @@
 
     function getActiveExtraTasks(date) {
       return getCustomEntry(date).extras.filter(task => !task.planPaused &&
+        (!isBlankStudyPeriod(date) || !isSpeedStudyTask(task)) &&
         (!isThesisPeriod(date) || !isSpeedStudyTask(task)) &&
         (!(task.id || "").startsWith("timed-v2-") ||
           (!isExamDay(date) && !isCalendarRestDate(date) && !isDateDeferred(date))));
@@ -4130,6 +4135,7 @@
     }
 
     function getCurrentModuleName(date) {
+      if (isBlankStudyPeriod(date)) return "待安排";
       if (getEffectiveItem(date)?.["主线模块"] === "毕业论文") return "毕业论文";
       if (date >= CHECK_PHASE_START_DATE) {
         const module = getEffectiveItem(date)?.["主线模块"];
@@ -4474,6 +4480,11 @@
 
     function buildEffectiveItem(date, deferred, weekRest, crossWeekRest) {
       if (!isVisibleDate(date, deferred, weekRest, crossWeekRest)) return null;
+      if (isBlankStudyPeriod(date)) return {
+        "日期": date, "星期": getWeekday(date), "主线模块": "后续安排", "阶段": "",
+        "来源日期": "", "复盘/当日重点": "", "早上1小时": "", "上午1.5小时行测": "",
+        "下午2.5小时行测": "", "晚上1.5小时申论": "", "申论跟练打卡": ""
+      };
       if (isExamDay(date)) return makeExamItem(date);
       if (isThesisPeriod(date) && !deferred[date] &&
           !isWeeklyRestDate(date, weekRest) && !isCrossWeekRestDate(date, crossWeekRest)) {
@@ -5058,7 +5069,7 @@
         cells.push(
           '<button class="' + classes + '" data-date="' + date + '" style="' + (hidden ? "opacity:.24" : "") + '">' +
             '<span class="day-number"><span>' + day + '</span><span class="status-dot dot-' + escapeHtml(dotModule) + '"></span></span>' +
-            (module === "毕业论文"
+            (isBlankStudyPeriod(date) ? "" : module === "毕业论文"
               ? '<span class="day-subject thesis-label">毕业论文</span>'
               : '<span class="day-subject">' + escapeHtml(module) + '</span>' +
                 '<span class="day-subject' + (suiteChoice ? " suite-tag-" + suiteChoice : "") + '">' + escapeHtml(item["阶段"]) + '</span>') +
